@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Coordinator profile and active workspace pointer (strictly owner-isolated).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "activeWorkspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "activeWorkspaceId", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Timetable coordinator workspace storing committed timetable, resource availability, and authorized collaborator emails.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "collaboratorEmails": {
+          "type": "array",
+          "description": "Up to 10 verified collaborator emails allowed to resume the workspace and task sheet."
+        },
+        "committedTimetable": {
+          "type": "array",
+          "description": "Active committed timetable entries (max 40)."
+        },
+        "availability": {
+          "type": "array",
+          "description": "Faculty and room free period entries (max 40)."
+        },
+        "activeRunId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "appliedDisruptionCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerEmail",
+        "name",
+        "department",
+        "collaboratorEmails",
+        "committedTimetable",
+        "availability",
+        "appliedDisruptionCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DisruptionRun": {
+      "title": "DisruptionRun",
+      "description": "A disruption intake, deterministic clash check, side-by-side timetable diff, student notice, and resumable task sheet checkpoints.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "clarificationAnswer": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["clarifying", "analyzing", "pending_approval", "approved", "rejected", "no_solution", "error"]
+        },
+        "clarificationQuestion": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "clarificationOptions": {
+          "type": "array"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "parsedDisruption": {
+          "type": "object"
+        },
+        "affectedClassIds": {
+          "type": "array"
+        },
+        "changes": {
+          "type": "array"
+        },
+        "rejectedOptions": {
+          "type": "array"
+        },
+        "unresolvableClasses": {
+          "type": "array"
+        },
+        "repairedPriorFixes": {
+          "type": "array"
+        },
+        "clashIssues": {
+          "type": "array"
+        },
+        "previousSnapshot": {
+          "type": "array"
+        },
+        "proposedSnapshot": {
+          "type": "array"
+        },
+        "studentNotice": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "noticeTone": {
+          "type": "string",
+          "enum": ["concise", "formal"]
+        },
+        "taskCheckpoints": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "createdByUid",
+        "createdByEmail",
+        "message",
+        "clarificationAnswer",
+        "status",
+        "clarificationQuestion",
+        "clarificationOptions",
+        "summary",
+        "affectedClassIds",
+        "changes",
+        "rejectedOptions",
+        "unresolvableClasses",
+        "repairedPriorFixes",
+        "clashIssues",
+        "previousSnapshot",
+        "proposedSnapshot",
+        "studentNotice",
+        "noticeTone",
+        "taskCheckpoints",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RevisionRecord": {
+      "title": "RevisionRecord",
+      "description": "Immutable audit record written whenever a coordinator approves a timetable change.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "runId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "committedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "committedByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "previousTimetable": {
+          "type": "array"
+        },
+        "newTimetable": {
+          "type": "array"
+        },
+        "studentNotice": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "runId",
+        "committedByUid",
+        "committedByEmail",
+        "label",
+        "summary",
+        "previousTimetable",
+        "newTimetable",
+        "studentNotice",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private coordinator profile and active workspace pointer."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Coordinator workspace holding live timetable, availability matrix, and allowlisted collaborator emails."
+    },
+    "/workspaces/{workspaceId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/DisruptionRun" },
+      "description": "Disruption runs and live resumable task sheet checkpoints."
+    },
+    "/workspaces/{workspaceId}/history/{revisionId}": {
+      "schema": { "$ref": "#/entities/RevisionRecord" },
+      "description": "Immutable approved timetable revision history."
+    }
+  }
+}

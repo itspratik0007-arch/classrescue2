@@ -1,0 +1,371 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidEmailList(arr) {
+      return arr is list && arr.size() <= 10 && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 254));
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 256));
+    }
+
+    function isValidMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isWorkspaceOwner(wsData) {
+      return isEmailVerified() && wsData.ownerUid == request.auth.uid;
+    }
+
+    function isWorkspaceCollaborator(wsData) {
+      return isEmailVerified()
+        && request.auth.token.email is string
+        && (request.auth.token.email in wsData.collaboratorEmails);
+    }
+
+    function isWorkspaceMemberByData(wsData) {
+      return isWorkspaceOwner(wsData) || isWorkspaceCollaborator(wsData);
+    }
+
+    function isMemberOfWorkspace(workspaceId) {
+      return isEmailVerified()
+        && isValidId(workspaceId)
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+        && isWorkspaceMemberByData(get(/databases/$(database)/documents/workspaces/$(workspaceId)).data);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'activeWorkspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'activeWorkspaceId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.activeWorkspaceId is string && isValidId(data.activeWorkspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'ownerEmail',
+          'name',
+          'department',
+          'collaboratorEmails',
+          'committedTimetable',
+          'availability',
+          'appliedDisruptionCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'ownerEmail',
+          'name',
+          'department',
+          'collaboratorEmails',
+          'committedTimetable',
+          'availability',
+          'activeRunId',
+          'appliedDisruptionCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 160
+        && isValidEmailList(data.collaboratorEmails)
+        && isValidMapList(data.committedTimetable, 40)
+        && isValidMapList(data.availability, 40)
+        && (!('activeRunId' in data) || data.activeRunId == null || (data.activeRunId is string && isValidId(data.activeRunId)))
+        && data.appliedDisruptionCount is int && data.appliedDisruptionCount >= 0 && data.appliedDisruptionCount <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRun(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId',
+          'createdByUid',
+          'createdByEmail',
+          'message',
+          'clarificationAnswer',
+          'status',
+          'clarificationQuestion',
+          'clarificationOptions',
+          'summary',
+          'affectedClassIds',
+          'changes',
+          'rejectedOptions',
+          'unresolvableClasses',
+          'repairedPriorFixes',
+          'clashIssues',
+          'previousSnapshot',
+          'proposedSnapshot',
+          'studentNotice',
+          'noticeTone',
+          'taskCheckpoints',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId',
+          'createdByUid',
+          'createdByEmail',
+          'message',
+          'clarificationAnswer',
+          'status',
+          'clarificationQuestion',
+          'clarificationOptions',
+          'summary',
+          'parsedDisruption',
+          'affectedClassIds',
+          'changes',
+          'rejectedOptions',
+          'unresolvableClasses',
+          'repairedPriorFixes',
+          'clashIssues',
+          'previousSnapshot',
+          'proposedSnapshot',
+          'studentNotice',
+          'noticeTone',
+          'taskCheckpoints',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.workspaceId is string && data.workspaceId == workspaceId
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdByEmail is string && data.createdByEmail.size() >= 3 && data.createdByEmail.size() <= 254
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 800
+        && data.clarificationAnswer is string && data.clarificationAnswer.size() <= 600
+        && data.status in ['clarifying', 'analyzing', 'pending_approval', 'approved', 'rejected', 'no_solution', 'error']
+        && data.clarificationQuestion is string && data.clarificationQuestion.size() <= 600
+        && isValidStringList(data.clarificationOptions, 6)
+        && data.summary is string && data.summary.size() <= 1000
+        && (!('parsedDisruption' in data) || data.parsedDisruption == null || data.parsedDisruption is map)
+        && isValidStringList(data.affectedClassIds, 20)
+        && isValidMapList(data.changes, 20)
+        && isValidMapList(data.rejectedOptions, 20)
+        && isValidMapList(data.unresolvableClasses, 20)
+        && isValidMapList(data.repairedPriorFixes, 20)
+        && isValidMapList(data.clashIssues, 30)
+        && isValidMapList(data.previousSnapshot, 40)
+        && isValidMapList(data.proposedSnapshot, 40)
+        && data.studentNotice is string && data.studentNotice.size() <= 1200
+        && data.noticeTone in ['concise', 'formal']
+        && isValidMapList(data.taskCheckpoints, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistory(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId',
+          'runId',
+          'committedByUid',
+          'committedByEmail',
+          'label',
+          'summary',
+          'previousTimetable',
+          'newTimetable',
+          'studentNotice',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId',
+          'runId',
+          'committedByUid',
+          'committedByEmail',
+          'label',
+          'summary',
+          'previousTimetable',
+          'newTimetable',
+          'studentNotice',
+          'createdAt'
+        ])
+        && data.workspaceId is string && data.workspaceId == workspaceId
+        && data.runId is string && isValidId(data.runId)
+        && data.committedByUid is string && data.committedByUid == request.auth.uid && isValidId(data.committedByUid)
+        && data.committedByEmail is string && data.committedByEmail.size() >= 3 && data.committedByEmail.size() <= 254
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 200
+        && data.summary is string && data.summary.size() <= 1000
+        && isValidMapList(data.previousTimetable, 40)
+        && isValidMapList(data.newTimetable, 40)
+        && data.studentNotice is string && data.studentNotice.size() <= 1200
+        && data.createdAt is timestamp;
+    }
+
+    // Private coordinator profile
+    match /users/{userId} {
+      allow get: if isEmailVerified() && isOwnerUid(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isOwnerUid(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isOwnerUid(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeWorkspaceId', 'email', 'updatedAt']);
+      allow delete: if isEmailVerified() && isOwnerUid(userId) && isValidId(userId);
+    }
+
+    // Coordinator workspace
+    match /workspaces/{workspaceId} {
+      allow get: if isEmailVerified() && isValidId(workspaceId) && isWorkspaceMemberByData(existing());
+      allow list: if isEmailVerified() && isWorkspaceMemberByData(existing());
+
+      allow create: if isEmailVerified()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isWorkspaceOwner(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'department',
+              'collaboratorEmails',
+              'committedTimetable',
+              'availability',
+              'activeRunId',
+              'appliedDisruptionCount',
+              'updatedAt'
+            ]))
+          ||
+          (isWorkspaceCollaborator(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'committedTimetable',
+              'availability',
+              'activeRunId',
+              'appliedDisruptionCount',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if isEmailVerified() && isValidId(workspaceId) && isWorkspaceOwner(existing());
+
+      // Subcollection: Disruption runs & resumable AI task sheet checkpoints
+      match /runs/{runId} {
+        allow get: if isEmailVerified() && isValidId(runId) && isMemberOfWorkspace(workspaceId);
+        allow list: if isEmailVerified() && isMemberOfWorkspace(workspaceId);
+
+        allow create: if isEmailVerified()
+          && isValidId(workspaceId)
+          && isValidId(runId)
+          && isValidRun(incoming(), workspaceId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdByEmail == request.auth.token.email
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isMemberOfWorkspace(workspaceId);
+
+        allow update: if isEmailVerified()
+          && isValidId(workspaceId)
+          && isValidId(runId)
+          && isValidRun(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdByEmail == existing().createdByEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isMemberOfWorkspace(workspaceId)
+          && (
+            (!(existing().status in ['approved', 'rejected'])
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'clarificationAnswer',
+                'status',
+                'clarificationQuestion',
+                'clarificationOptions',
+                'summary',
+                'parsedDisruption',
+                'affectedClassIds',
+                'changes',
+                'rejectedOptions',
+                'unresolvableClasses',
+                'repairedPriorFixes',
+                'clashIssues',
+                'previousSnapshot',
+                'proposedSnapshot',
+                'studentNotice',
+                'noticeTone',
+                'taskCheckpoints',
+                'updatedAt'
+              ]))
+            ||
+            (existing().status in ['approved', 'rejected']
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'studentNotice',
+                'noticeTone',
+                'updatedAt'
+              ]))
+          );
+
+        allow delete: if isEmailVerified() && isValidId(runId) && isMemberOfWorkspace(workspaceId);
+      }
+
+      // Subcollection: Immutable revision history
+      match /history/{revisionId} {
+        allow get: if isEmailVerified() && isValidId(revisionId) && isMemberOfWorkspace(workspaceId);
+        allow list: if isEmailVerified() && isMemberOfWorkspace(workspaceId);
+
+        allow create: if isEmailVerified()
+          && isValidId(workspaceId)
+          && isValidId(revisionId)
+          && isValidHistory(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && isMemberOfWorkspace(workspaceId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

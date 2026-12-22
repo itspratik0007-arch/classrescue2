@@ -1,0 +1,6 @@
+{
+  "name": "ClassRescue",
+  "description": "AI-powered college timetable disruption command center with deterministic clash verification, side-by-side timetable diff approval, resumable cloud task sheets, and student notices.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
